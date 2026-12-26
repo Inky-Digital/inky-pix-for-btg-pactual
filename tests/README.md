@@ -31,6 +31,7 @@ docker compose -f tests/docker/compose.yml down -v
 ## Groups
 
 - `HealthyFlowTest`: the normal flow and short API failures.
+- `LockTest`: two processes that work on the same order.
 
 ## Limits
 

@@ -38,6 +38,7 @@ sequenceDiagram
 ## Requirements
 
 - WordPress 6.2+, WooCommerce, and PHP 8.1+ with OpenSSL
+- MySQL 5.7+ or MariaDB 10.0.2+, with one primary database server
 - A store with HTTPS, for the OAuth return and the webhook
 - A BTG Pactual Empresas account and an app in the bank's developer portal, with the scope `empresas.btgpactual.com/pix-cash-in`
 
@@ -58,13 +59,13 @@ Pix does not appear at checkout until the setup is complete.
 
 The integration tests run in Docker with a real WordPress, WooCommerce and database. The BTG API is replaced by a fake HTTP server. See [tests/README.md](tests/README.md) to run them.
 
-They cover repeated and lost webhooks, API timeouts, HTTP 429 and 500, and token renewal by two processes at the same time.
+They cover repeated and lost webhooks, API timeouts, HTTP 429 and 500, and two processes that create a charge, confirm a payment or renew the token at the same time.
 
 ## Decisions
 
 - **Webhook with scheduled checks.** A webhook can be lost. The checks start 1 minute after the charge is created, and the interval grows up to 30 minutes.
 - **Charge creation is not retried automatically.** After a timeout, the plugin cannot know if the bank created the charge. A retry could create a second one.
-- **Token renewal uses a database lock (`GET_LOCK`).** MySQL releases this lock if the process stops.
+- **Database locks (`GET_LOCK`) protect charge creation, payment confirmation and token renewal.** The database releases the lock if the process stops. See [the decision record](docs/decisions/0001-lock-strategy.md).
 - **Credentials are encrypted with a key that belongs to the plugin.** It uses AES-256-CBC with an HMAC. If the WordPress salts change, the store does not lose the connection.
 
 ## Limitations
