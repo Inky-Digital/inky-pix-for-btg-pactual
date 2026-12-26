@@ -74,7 +74,7 @@ Limitações conhecidas:
 
 - Se a criação da cobrança falhar por timeout, nada fica gravado no pedido. Confira no BTG se a cobrança existe antes de tentar de novo.
 - A consulta periódica para 1 hora depois do vencimento da cobrança. Depois disso, use "Verificar pagamento agora" nos ajustes do plugin.
-- Se o servidor parar no meio de um webhook, uma nova entrega do mesmo evento é ignorada. Quem confirma o pedido é a consulta periódica.
+- O plugin responde ao webhook antes de processar o evento. Se o processamento falhar, ele não tenta de novo sozinho. Quem confirma o pedido é a consulta periódica ou uma nova entrega.
 
 Encontrou um comportamento diferente na sua conta? Abra uma [issue](../../issues).
 

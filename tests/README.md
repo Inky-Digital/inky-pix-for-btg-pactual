@@ -32,6 +32,7 @@ docker compose -f tests/docker/compose.yml down -v
 
 - `HealthyFlowTest`: the normal flow and short API failures.
 - `LockTest`: two processes that work on the same order.
+- `WebhookRecoveryTest`: a webhook that the bank sends again.
 
 ## Limits
 

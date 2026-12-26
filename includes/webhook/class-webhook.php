@@ -23,6 +23,11 @@ defined( 'ABSPATH' ) || exit;
 class Inky_BTG_Webhook {
 
 	/**
+	 * Events with these statuses are not processed again.
+	 */
+	const FINAL_STATUSES = array( 'processed', 'invalid_status' );
+
+	/**
 	 * Identificador da rota REST.
 	 */
 	const ROUTE = '/webhook';
@@ -188,12 +193,16 @@ class Inky_BTG_Webhook {
 	}
 
 	/**
-	 * Registra a entrega e informa se ela é inédita.
+	 * Registra a entrega e informa se ela deve ser processada.
+	 *
+	 * A new delivery of the same event is accepted while the event is not
+	 * finished. The confirmation is safe to repeat, because it uses a lock and
+	 * checks if the order is already paid.
 	 *
 	 * @param string               $correlation_id Identificador de correlação.
 	 * @param string               $event_type     Tipo do evento.
 	 * @param array<string, mixed> $payload        Corpo recebido.
-	 * @return bool Verdadeiro quando a entrega é nova.
+	 * @return bool|WP_Error Falso quando o evento já foi concluído.
 	 */
 	private function register_delivery( $correlation_id, $event_type, $payload ) {
 		global $wpdb;
@@ -225,8 +234,14 @@ class Inky_BTG_Webhook {
 		);
 
 		if ( false === $inserted ) {
-			$existing = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE correlation_id = %s', $table, $correlation_id ) );
-			return $existing ? false : new WP_Error( 'inky_btg_webhook_storage_failed' );
+			$status = $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM %i WHERE correlation_id = %s', $table, $correlation_id ) );
+			if ( null === $status ) {
+				return new WP_Error( 'inky_btg_webhook_storage_failed' );
+			}
+			if ( in_array( $status, self::FINAL_STATUSES, true ) ) {
+				return false;
+			}
+			$wpdb->query( $wpdb->prepare( 'UPDATE %i SET attempts = attempts + 1 WHERE correlation_id = %s', $table, $correlation_id ) );
 		}
 
 		return true;
@@ -302,17 +317,20 @@ class Inky_BTG_Webhook {
 			return;
 		}
 
-		$this->update_delivery_status( $correlation_id, 'processed', $order->get_id() );
-
+		// The status is saved after the work. If the process dies, the bank can send the event again.
 		if ( Inky_BTG_API_Contract::EVENT_PAID === $event_type ) {
-			$this->handle_paid( $order, $data, $correlation_id );
+			$status = $this->handle_paid( $order, $data, $correlation_id );
+			$this->update_delivery_status( $correlation_id, $status, $order->get_id() );
 			return;
 		}
 
 		if ( Inky_BTG_API_Contract::EVENT_UNLINKED === $event_type ) {
 			$this->handle_unlinked( $order, $data, $correlation_id );
+			$this->update_delivery_status( $correlation_id, 'processed', $order->get_id() );
 			return;
 		}
+
+		$this->update_delivery_status( $correlation_id, 'processed', $order->get_id() );
 
 		Inky_BTG_Logger::info(
 			'Evento de webhook sem tratamento específico.',
@@ -330,20 +348,21 @@ class Inky_BTG_Webhook {
 	 * @param WC_Order             $order          Pedido.
 	 * @param array<string, mixed> $data           Objeto `data` do evento.
 	 * @param string               $correlation_id Identificador de correlação.
-	 * @return void
+	 * @return string Status to save for this delivery.
 	 */
 	private function handle_paid( $order, $data, $correlation_id ) {
 		$txid = $this->extract_txid( $data );
 		if ( Inky_BTG_API_Contract::STATUS_PAID !== strtoupper( (string) ( $data['status'] ?? '' ) ) ) {
-			$this->update_delivery_status( $correlation_id, 'invalid_status', $order->get_id() );
-			return;
+			return 'invalid_status';
 		}
 
 		$order->update_meta_data( Inky_BTG_Gateway::ORDER_META_STATUS, Inky_BTG_API_Contract::STATUS_PAID );
 		$order->save();
 
 		if ( ! $this->charges->mark_as_paid( $order, $txid ) ) {
-			return;
+			// False also means that another process has already confirmed the order.
+			$order = $this->charges->reload_order( $order->get_id() );
+			return $order && $order->is_paid() ? 'processed' : 'failed';
 		}
 
 		Inky_BTG_Logger::info(
@@ -355,6 +374,8 @@ class Inky_BTG_Webhook {
 				'correlation_id' => $correlation_id,
 			)
 		);
+
+		return 'processed';
 	}
 
 	/**
@@ -370,7 +391,7 @@ class Inky_BTG_Webhook {
 	 * @return void
 	 */
 	private function handle_unlinked( $order, $data, $correlation_id ) {
-		if ( $order->is_paid() ) {
+		if ( $order->is_paid() || Inky_BTG_API_Contract::STATUS_UNLINKED === $order->get_meta( Inky_BTG_Gateway::ORDER_META_STATUS, true ) ) {
 			return;
 		}
 

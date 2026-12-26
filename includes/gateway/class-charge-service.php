@@ -256,7 +256,7 @@ class Inky_BTG_Charge_Service {
 	 * @param int $order_id Order ID.
 	 * @return WC_Order|false
 	 */
-	private function reload_order( $order_id ) {
+	public function reload_order( $order_id ) {
 		$order_cache = 'Automattic\\WooCommerce\\Caches\\OrderCache';
 		if ( class_exists( $order_cache ) ) {
 			wc_get_container()->get( $order_cache )->remove( $order_id );

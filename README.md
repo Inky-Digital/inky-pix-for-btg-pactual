@@ -72,7 +72,7 @@ They cover repeated and lost webhooks, API timeouts, HTTP 429 and 500, and two p
 
 - If charge creation times out, nothing is saved on the order. Check the BTG account before you try again.
 - Scheduled checks stop 1 hour after the charge expires. After that, use **Verificar pagamento agora** in the plugin settings.
-- If the server stops while it processes a webhook, a new delivery of the same event is ignored. A scheduled check has to confirm the order.
+- The plugin answers the webhook before it processes the event. If the processing fails, it does not try the event again by itself. A scheduled check or a new delivery confirms the order.
 - By default, the encryption key is stored in the same database as the encrypted data. To keep it outside the database, define `INKY_BTG_ENCRYPTION_KEY` in `wp-config.php`.
 - The BTG sandbox returns static responses. Test with a small real payment before you use the plugin in production.
 
