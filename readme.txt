@@ -26,7 +26,7 @@ The plugin interface is in Brazilian Portuguese, since Pix is the Brazilian inst
 * Confirms the payment through the BTG webhook and, as a fallback, through periodic status checks.
 * Connects the account through BTG OAuth (Authorization Code), with automatic token renewal.
 * Generates a link so a person at the company can authorize the BTG account without access to WordPress.
-* Stores Client ID, Client Secret and tokens encrypted in the database, using the site's salts.
+* Stores Client ID, Client Secret and tokens encrypted in the database, using a key that belongs to the plugin.
 * Keeps sandbox and production separate, with independent credentials and tokens.
 * Never retries charge creation automatically, to avoid duplicate Pix charges when the bank's response is uncertain.
 
