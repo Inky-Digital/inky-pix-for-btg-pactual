@@ -72,23 +72,7 @@ class Inky_BTG_Poller {
 			return;
 		}
 
-		/*
-		 * Cobrança vencida não é mais consultada: o QR Code expirou e a API
-		 * não vai mudar o status. O pedido segue pendente para o lojista
-		 * decidir o que fazer.
-		 */
-		if ( ! empty( $data['expires_at'] ) && time() > (int) $data['expires_at'] + HOUR_IN_SECONDS ) {
-			Inky_BTG_Logger::info(
-				'Consulta encerrada: a cobrança PIX venceu.',
-				array(
-					'source'   => 'poller',
-					'order_id' => $order_id,
-				)
-			);
-
-			Inky_BTG_Scheduler::cancel_order( $order_id );
-			return;
-		}
+		$expires_at = (int) ( $data['expires_at'] ?? 0 );
 
 		$lock = 'poll_' . $order_id;
 		if ( ! Inky_BTG_Lock::acquire( $lock ) ) {
@@ -96,7 +80,7 @@ class Inky_BTG_Poller {
 			 * Outra execução já está consultando este pedido. Reagendar evita
 			 * duas chamadas simultâneas à API para a mesma cobrança.
 			 */
-			Inky_BTG_Scheduler::schedule_next( $order_id, $attempt );
+			Inky_BTG_Scheduler::schedule_next( $order_id, $attempt, $expires_at );
 			return;
 		}
 
@@ -115,16 +99,25 @@ class Inky_BTG_Poller {
 					'error'    => $result->get_error_message(),
 				)
 			);
-
-			Inky_BTG_Scheduler::schedule_next( $order_id, $attempt );
-			return;
-		}
-
-		if ( ! empty( $result['paid'] ) ) {
+		} elseif ( ! empty( $result['paid'] ) ) {
 			Inky_BTG_Scheduler::cancel_order( $order_id );
 			return;
 		}
 
-		Inky_BTG_Scheduler::schedule_next( $order_id, $attempt );
+		// The bank was asked first, so a check that runs too late can still find the payment.
+		if ( Inky_BTG_Scheduler::is_window_over( $expires_at ) ) {
+			Inky_BTG_Logger::info(
+				'Consulta encerrada: a cobrança PIX venceu há mais de 7 dias.',
+				array(
+					'source'   => 'poller',
+					'order_id' => $order_id,
+				)
+			);
+
+			Inky_BTG_Scheduler::end_checks( $order_id );
+			return;
+		}
+
+		Inky_BTG_Scheduler::schedule_next( $order_id, $attempt, $expires_at );
 	}
 }

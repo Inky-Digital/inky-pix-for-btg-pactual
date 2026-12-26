@@ -63,7 +63,7 @@ They cover repeated and lost webhooks, API timeouts, HTTP 429 and 500, and two p
 
 ## Decisions
 
-- **Webhook with scheduled checks.** A webhook can be lost. The checks start 1 minute after the charge is created, and the interval grows up to 30 minutes.
+- **Webhook with scheduled checks.** A webhook can be lost. The checks start 1 minute after the charge is created, and the interval grows up to 30 minutes. They continue for 7 days after the due date, less often. See [the decision record](docs/decisions/0002-late-payment-checks.md).
 - **Charge creation is not retried automatically.** After a timeout, the plugin cannot know if the bank created the charge. A retry could create a second one.
 - **Database locks (`GET_LOCK`) protect charge creation, payment confirmation and token renewal.** The database releases the lock if the process stops. See [the decision record](docs/decisions/0001-lock-strategy.md).
 - **Credentials are encrypted with a key that belongs to the plugin.** It uses AES-256-CBC with an HMAC. If the WordPress salts change, the store does not lose the connection.
@@ -71,7 +71,7 @@ They cover repeated and lost webhooks, API timeouts, HTTP 429 and 500, and two p
 ## Limitations
 
 - If charge creation times out, nothing is saved on the order. Check the BTG account before you try again.
-- Scheduled checks stop 1 hour after the charge expires. After that, use **Verificar pagamento agora** in the plugin settings.
+- Scheduled checks stop 7 days after the charge expires. After that, use **Verificar pagamento agora** in the plugin settings.
 - The plugin answers the webhook before it processes the event. If the processing fails, it does not try the event again by itself. A scheduled check or a new delivery confirms the order.
 - By default, the encryption key is stored in the same database as the encrypted data. To keep it outside the database, define `INKY_BTG_ENCRYPTION_KEY` in `wp-config.php`.
 - The BTG sandbox returns static responses. Test with a small real payment before you use the plugin in production.
