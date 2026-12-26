@@ -17,11 +17,6 @@ defined( 'ABSPATH' ) || exit;
 class Inky_BTG_Poller {
 
 	/**
-	 * Prefixo da trava de concorrência por pedido.
-	 */
-	const LOCK_PREFIX = 'inky_btg_poll_lock_';
-
-	/**
 	 * Serviço de cobranças.
 	 *
 	 * @var Inky_BTG_Charge_Service
@@ -95,7 +90,8 @@ class Inky_BTG_Poller {
 			return;
 		}
 
-		if ( ! $this->acquire_lock( $order_id ) ) {
+		$lock = 'poll_' . $order_id;
+		if ( ! Inky_BTG_Lock::acquire( $lock ) ) {
 			/*
 			 * Outra execução já está consultando este pedido. Reagendar evita
 			 * duas chamadas simultâneas à API para a mesma cobrança.
@@ -104,9 +100,11 @@ class Inky_BTG_Poller {
 			return;
 		}
 
-		$result = $this->charges->refresh_status( $order );
-
-		$this->release_lock( $order_id );
+		try {
+			$result = $this->charges->refresh_status( $order );
+		} finally {
+			Inky_BTG_Lock::release( $lock );
+		}
 
 		if ( is_wp_error( $result ) ) {
 			Inky_BTG_Logger::warning(
@@ -128,46 +126,5 @@ class Inky_BTG_Poller {
 		}
 
 		Inky_BTG_Scheduler::schedule_next( $order_id, $attempt );
-	}
-
-	/**
-	 * Tenta obter a trava de concorrência do pedido.
-	 *
-	 * `add_option` é usado no lugar de `set_transient` porque ele falha quando
-	 * a chave já existe, o que dá a garantia atômica que a trava precisa.
-	 *
-	 * @param int $order_id Identificador do pedido.
-	 * @return bool
-	 */
-	private function acquire_lock( $order_id ) {
-		$key = self::LOCK_PREFIX . (int) $order_id;
-
-		if ( add_option( $key, time(), '', false ) ) {
-			return true;
-		}
-
-		$started = (int) get_option( $key, 0 );
-
-		/*
-		 * Uma trava órfã, deixada por um processo que morreu, é removida
-		 * depois de dois minutos para não bloquear o pedido para sempre.
-		 */
-		if ( $started > 0 && ( time() - $started ) > 2 * MINUTE_IN_SECONDS ) {
-			delete_option( $key );
-
-			return (bool) add_option( $key, time(), '', false );
-		}
-
-		return false;
-	}
-
-	/**
-	 * Libera a trava de concorrência do pedido.
-	 *
-	 * @param int $order_id Identificador do pedido.
-	 * @return void
-	 */
-	private function release_lock( $order_id ) {
-		delete_option( self::LOCK_PREFIX . (int) $order_id );
 	}
 }

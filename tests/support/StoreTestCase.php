@@ -60,6 +60,14 @@ abstract class StoreTestCase extends TestCase {
 		return json_decode( $match[1], true );
 	}
 
+	/** Kills a running step, like a server crash or an out-of-memory error. */
+	protected function kill( int $id ): void {
+		$item = $this->running[ $id ];
+		unset( $this->running[ $id ] );
+		proc_terminate( $item['process'], 9 );
+		proc_close( $item['process'] );
+	}
+
 	/** Waits until a step stops at its TEST_PAUSE_AT point. */
 	protected function waitForPause( int $id ): void {
 		$file = '/state/' . $this->running[ $id ]['name'] . '.paused';

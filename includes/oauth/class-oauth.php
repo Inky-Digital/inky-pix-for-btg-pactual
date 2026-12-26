@@ -303,16 +303,14 @@ class Inky_BTG_OAuth {
 	 * @return true|WP_Error
 	 */
 	public function refresh( $environment ) {
-		global $wpdb;
-
 		/*
 		 * Trava entre processos. Cron, polling e checkout podem pedir renovação
 		 * ao mesmo tempo; sem a trava, um deles pode gravar um refresh token
 		 * que o BTG já invalidou, e aí só reconectando a conta.
 		 * GET_LOCK é liberado sozinho se o processo morrer.
 		 */
-		$lock   = $wpdb->prefix . 'inky_btg_refresh_' . $environment;
-		$locked = '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 15)', $lock ) );
+		$lock   = 'refresh_' . $environment;
+		$locked = Inky_BTG_Lock::acquire( $lock, 15 );
 
 		// Relê do banco: outro processo pode ter renovado enquanto esperávamos.
 		wp_cache_delete( INKY_BTG_OPTION_TOKENS, 'options' );
@@ -335,7 +333,7 @@ class Inky_BTG_OAuth {
 		}
 
 		if ( $locked ) {
-			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+			Inky_BTG_Lock::release( $lock );
 		}
 
 		return $result;

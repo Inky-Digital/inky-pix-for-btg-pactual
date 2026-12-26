@@ -9,6 +9,9 @@ add_filter( 'pre_http_request', function ( $result, $args, $url ) {
 	if ( $fake === $url ) {
 		return str_starts_with( $url, 'http://btg:8080' ) ? $result : new WP_Error( 'blocked', 'External requests are blocked in tests.' );
 	}
+	if ( 'POST' === $args['method'] && str_ends_with( $url, '/instant-collections' ) ) {
+		inky_test_point( 'create_request' );
+	}
 	$args['timeout'] = (float) ( getenv( 'TEST_HTTP_TIMEOUT' ) ?: 10 );
 	return wp_remote_request( $fake, $args );
 }, 10, 3 );
@@ -31,6 +34,13 @@ function inky_test_point( $name ) {
 	}
 }
 
+// Runs right before the SQL that takes a lock: GET_LOCK, or the old lock row in wp_options.
+add_filter( 'query', function ( $sql ) {
+	if ( preg_match( '/^(?:SELECT GET_LOCK|INSERT INTO).*?\'inky_btg_(?:[0-9a-f]{12}_)?(create|paid)_(?:lock_)?\d+\'/s', $sql, $match ) ) {
+		inky_test_point( "lock:$match[1]" );
+	}
+	return $sql;
+} );
 add_action( 'woocommerce_pre_payment_complete', fn() => inky_test_point( 'payment_complete' ) );
 add_action( 'woocommerce_payment_complete', function ( $order_id ) {
 	file_put_contents( '/state/confirmations.log', $order_id . "\n", FILE_APPEND | LOCK_EX );
