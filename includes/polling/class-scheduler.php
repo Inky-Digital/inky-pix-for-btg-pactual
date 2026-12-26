@@ -31,10 +31,24 @@ class Inky_BTG_Scheduler {
 	const HOOK_SWEEP = 'inky_btg_poll_payments';
 
 	/**
+	 * How long to check a charge after its due date.
+	 *
+	 * The customer may have paid in time while the API was down. See
+	 * docs/decisions/0002-late-payment-checks.md.
+	 */
+	const LATE_CHECK_WINDOW = 7 * DAY_IN_SECONDS;
+
+	/**
+	 * Order meta that marks an order that is not checked anymore.
+	 */
+	const META_CHECKS_ENDED = '_inky_btg_checks_ended';
+
+	/**
 	 * Intervalos entre as consultas, em segundos.
 	 *
 	 * A sequência cobre os primeiros minutos, quando a maioria dos PIX é paga,
-	 * e depois espaça as consultas até o vencimento da cobrança.
+	 * e depois espaça as consultas até o vencimento da cobrança. Depois do
+	 * vencimento vale o intervalo de `get_late_interval()`.
 	 *
 	 * @var array<int, int>
 	 */
@@ -129,9 +143,10 @@ class Inky_BTG_Scheduler {
 	 *
 	 * @param int $order_id Identificador do pedido.
 	 * @param int $attempt  Tentativa que acabou de rodar.
+	 * @param int $expires_at Charge due date (Unix time), or zero.
 	 * @return void
 	 */
-	public static function schedule_next( $order_id, $attempt ) {
+	public static function schedule_next( $order_id, $attempt, $expires_at = 0 ) {
 		$backoff = self::get_backoff();
 		$next    = min( (int) $attempt + 1, count( $backoff ) - 1 );
 
@@ -139,7 +154,50 @@ class Inky_BTG_Scheduler {
 			return;
 		}
 
-		self::schedule_attempt( $order_id, $next, $backoff[ $next ] );
+		self::schedule_attempt( $order_id, $next, max( $backoff[ $next ], self::get_late_interval( $expires_at ) ) );
+	}
+
+	/**
+	 * Shortest interval between checks after the due date: one hour on the
+	 * first day, then six hours.
+	 *
+	 * @param int $expires_at Charge due date (Unix time), or zero.
+	 * @return int Seconds. Zero before the due date.
+	 */
+	private static function get_late_interval( $expires_at ) {
+		$late = $expires_at > 0 ? time() - $expires_at : 0;
+
+		if ( $late <= 0 ) {
+			return 0;
+		}
+
+		return $late < DAY_IN_SECONDS ? HOUR_IN_SECONDS : 6 * HOUR_IN_SECONDS;
+	}
+
+	/**
+	 * Tells if the time to check a charge is over.
+	 *
+	 * @param int $expires_at Charge due date (Unix time), or zero.
+	 * @return bool
+	 */
+	public static function is_window_over( $expires_at ) {
+		return $expires_at > 0 && time() > $expires_at + self::LATE_CHECK_WINDOW;
+	}
+
+	/**
+	 * Stops the checks of an unpaid order. The sweep does not select it again.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return void
+	 */
+	public static function end_checks( $order_id ) {
+		self::cancel_order( $order_id );
+
+		$order = wc_get_order( $order_id );
+		if ( $order ) {
+			$order->update_meta_data( self::META_CHECKS_ENDED, time() );
+			$order->save();
+		}
 	}
 
 	/**
@@ -187,19 +245,48 @@ class Inky_BTG_Scheduler {
 			return;
 		}
 
+		$meta_query = array(
+			array(
+				'key'     => Inky_BTG_Gateway::ORDER_META_TXID,
+				'compare' => 'EXISTS',
+			),
+			array(
+				'key'     => self::META_CHECKS_ENDED,
+				'compare' => 'NOT EXISTS',
+			),
+			// Orders with a check on time do not use the limit of 50.
+			array(
+				'relation' => 'OR',
+				array(
+					'key'     => '_inky_btg_next_poll_at',
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => '_inky_btg_next_poll_at',
+					'value'   => time() - 300,
+					'compare' => '<',
+					'type'    => 'NUMERIC',
+				),
+			),
+		);
+
+		// The old order storage ignores "meta_query" in wc_get_orders(). HPOS does not run this filter.
+		$add_meta_query = function ( $query ) use ( $meta_query ) {
+			$query['meta_query'][] = $meta_query;
+			return $query;
+		};
+		add_filter( 'woocommerce_order_data_store_cpt_get_orders_query', $add_meta_query );
+
 		$orders = wc_get_orders(
 			array(
 				'limit'      => 50,
 				'return'     => 'objects',
 				'status'     => array( 'pending', 'on-hold' ),
-				'meta_query' => array(
-					array(
-						'key'     => Inky_BTG_Gateway::ORDER_META_TXID,
-						'compare' => 'EXISTS',
-					),
-				),
+				'meta_query' => $meta_query,
 			)
 		);
+
+		remove_filter( 'woocommerce_order_data_store_cpt_get_orders_query', $add_meta_query );
 
 		foreach ( $orders as $order ) {
 			if ( ! $order instanceof WC_Order || $order->is_paid() ) {
@@ -210,7 +297,8 @@ class Inky_BTG_Scheduler {
 				continue;
 			}
 			$data = $order->get_meta( Inky_BTG_Gateway::ORDER_META_COLLECTION, true );
-			if ( is_array( $data ) && ! empty( $data['expires_at'] ) && time() > (int) $data['expires_at'] + HOUR_IN_SECONDS ) {
+			if ( is_array( $data ) && self::is_window_over( (int) ( $data['expires_at'] ?? 0 ) ) ) {
+				self::end_checks( $order->get_id() );
 				continue;
 			}
 

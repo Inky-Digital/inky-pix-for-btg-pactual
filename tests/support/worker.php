@@ -54,6 +54,44 @@ switch ( $command ) {
 		);
 		break;
 
+	case 'expire-charge':
+		// Moves the due date to the past and removes the scheduled checks.
+		Inky_BTG_Scheduler::cancel_order( $input['order'] );
+		$order              = wc_get_order( $input['order'] );
+		$data               = $order->get_meta( '_inky_btg_collection' );
+		$data['expires_at'] = time() - (int) $input['seconds'];
+		$order->update_meta_data( '_inky_btg_collection', $data );
+		$order->save();
+		$result = true;
+		break;
+
+	case 'old-unpaid-orders':
+		// Orders with charges that expired long ago.
+		for ( $i = 0; $i < $input['count']; $i++ ) {
+			$order = wc_create_order( array( 'status' => 'on-hold' ) );
+			$order->set_payment_method( 'inky_btg_pix' );
+			$order->update_meta_data( '_inky_btg_txid', "old-$i" );
+			$order->update_meta_data( '_inky_btg_collection', array( 'txid' => "old-$i", 'expires_at' => time() - 30 * DAY_IN_SECONDS ) );
+			$order->save();
+		}
+		$result = true;
+		break;
+
+	case 'sweep':
+		do_action( Inky_BTG_Scheduler::HOOK_SWEEP );
+		$result = true;
+		break;
+
+	case 'next-check':
+		// Seconds until the next scheduled check of this order, or null.
+		$result = null;
+		foreach ( as_get_scheduled_actions( array( 'hook' => Inky_BTG_Scheduler::HOOK_POLL_ORDER, 'status' => 'pending', 'per_page' => 500 ) ) as $action ) {
+			if ( (int) $input['order'] === $action->get_args()[0]['order_id'] ) {
+				$result = $action->get_schedule()->get_date()->getTimestamp() - time();
+			}
+		}
+		break;
+
 	case 'poll':
 		do_action( Inky_BTG_Scheduler::HOOK_POLL_ORDER, array( 'order_id' => $input['order'], 'attempt' => 0 ) );
 		$result = true;
