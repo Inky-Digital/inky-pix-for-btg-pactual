@@ -1,0 +1,37 @@
+name: inky-pix-tests
+
+x-php: &php
+  image: wordpress:cli
+  user: root
+  entrypoint: []
+  volumes:
+    - store:/var/www/html
+    - state:/state
+    - ../..:/plugin:ro
+
+services:
+  db:
+    image: ${DB_IMAGE:-mariadb:11}
+    environment:
+      MYSQL_DATABASE: store
+      MYSQL_ROOT_PASSWORD: test-only
+    tmpfs:
+      - /var/lib/mysql
+
+  btg:
+    <<: *php
+    command: php -S 0.0.0.0:8080 /plugin/tests/fake-btg/server.php
+    environment:
+      PHP_CLI_SERVER_WORKERS: "10"
+
+  store:
+    <<: *php
+    command: sleep infinity
+    working_dir: /plugin
+    depends_on:
+      - db
+      - btg
+
+volumes:
+  store:
+  state:

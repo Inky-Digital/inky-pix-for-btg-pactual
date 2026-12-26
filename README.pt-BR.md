@@ -63,7 +63,7 @@ Enquanto faltar chave Pix, credencial ou autorização, o Pix não aparece no ch
 
 ## Status: beta
 
-O repositório ainda não tem testes automatizados. Antes de usar em produção, confirme numa cobrança de baixo valor:
+Os testes de integração rodam em Docker, com WordPress, WooCommerce e banco de dados reais e um servidor que imita a API do BTG. Veja [tests/README.md](tests/README.md). Eles não provam como a API real do banco se comporta. Antes de usar em produção, confirme numa cobrança de baixo valor:
 
 - os campos de criação da cobrança e a resposta com `txId` e `emv` (ou URL do QR Code);
 - a consulta individual de cobrança no seu ambiente;
@@ -73,6 +73,7 @@ Limitações conhecidas:
 
 - Se a criação da cobrança falhar por timeout, nada fica gravado no pedido. Confira no BTG se a cobrança existe antes de tentar de novo.
 - A consulta periódica para 1 hora depois do vencimento da cobrança. Depois disso, use "Verificar pagamento agora" nos ajustes do plugin.
+- Se o servidor parar no meio de um webhook, uma nova entrega do mesmo evento é ignorada. Quem confirma o pedido é a consulta periódica.
 
 Encontrou um comportamento diferente na sua conta? Abra uma [issue](../../issues).
 
