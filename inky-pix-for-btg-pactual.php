@@ -111,7 +111,7 @@ function inky_btg_autoload( $class_name ) {
 	$files = array(
 		'Plugin' => 'class-plugin.php', 'Install' => 'class-install.php',
 		'Encryption' => 'class-encryption.php', 'Logger' => 'class-logger.php',
-		'Settings' => 'class-settings.php', 'API_Contract' => 'api/class-api-contract.php',
+		'Settings' => 'class-settings.php', 'Lock' => 'class-lock.php', 'API_Contract' => 'api/class-api-contract.php',
 		'API_Client' => 'api/class-api-client.php', 'Error_Translator' => 'api/class-error-translator.php',
 		'Locations' => 'api/class-locations.php', 'Instant_Collections' => 'api/class-instant-collections.php',
 		'OAuth' => 'oauth/class-oauth.php', 'Token_Store' => 'oauth/class-token-store.php',

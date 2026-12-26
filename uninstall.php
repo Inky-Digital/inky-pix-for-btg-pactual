@@ -66,6 +66,11 @@ function inky_btg_uninstall_site() {
 		delete_option( $option );
 	}
 
+	// Lock rows that version 0.2.3 and older could leave behind.
+	foreach ( array( 'inky_btg_create_', 'inky_btg_paid_lock_', 'inky_btg_poll_lock_' ) as $prefix ) {
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( $prefix ) . '%' ) );
+	}
+
 	$tables = array(
 		$wpdb->prefix . 'inky_btg_logs',
 		$wpdb->prefix . 'inky_btg_events',

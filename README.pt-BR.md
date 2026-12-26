@@ -40,6 +40,7 @@ Até onde pesquisamos, não havia um gateway BTG para WooCommerce publicado. Est
 ## Requisitos
 
 - WordPress 6.2+, WooCommerce ativo e PHP 8.1+ com OpenSSL.
+- MySQL 5.7+ ou MariaDB 10.0.2+, com um único servidor principal de banco de dados.
 - Loja publicada em HTTPS, para o retorno do OAuth e o webhook.
 - Conta no BTG Pactual Empresas e um aplicativo no portal de desenvolvedores do banco, com o escopo `empresas.btgpactual.com/pix-cash-in`, Client ID, Client Secret e uma chave Pix da conta recebedora.
 

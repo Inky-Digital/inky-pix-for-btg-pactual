@@ -17,6 +17,11 @@ defined( 'ABSPATH' ) || exit;
 class Inky_BTG_Charge_Service {
 
 	/**
+	 * Seconds to wait while another process confirms the same order.
+	 */
+	const PAID_LOCK_TIMEOUT = 10;
+
+	/**
 	 * Instância do OAuth, usada para obter um cliente autenticado.
 	 *
 	 * @var Inky_BTG_OAuth
@@ -100,24 +105,23 @@ class Inky_BTG_Charge_Service {
 				? new WP_Error( 'inky_btg_incomplete_charge', __( 'A cobrança anterior precisa de conferência no BTG antes de nova tentativa.', 'inky-pix-for-btg-pactual' ) )
 				: $existing;
 		}
-		$lock = 'inky_btg_create_' . $order->get_id();
-		$locked_at = (int) get_option( $lock, 0 );
-		if ( $locked_at && $locked_at < time() - 120 ) {
-			delete_option( $lock );
-		}
-		if ( ! add_option( $lock, time(), '', 'no' ) ) {
+		$lock = 'create_' . $order->get_id();
+		if ( ! Inky_BTG_Lock::acquire( $lock ) ) {
 			return new WP_Error( 'inky_btg_charge_busy', __( 'Esta cobrança Pix já está sendo gerada. Aguarde alguns segundos.', 'inky-pix-for-btg-pactual' ) );
 		}
 		try {
 			return $this->create_for_order_unlocked( $order );
 		} finally {
-			delete_option( $lock );
+			Inky_BTG_Lock::release( $lock );
 		}
 	}
 
 	/** Executa a criação após obter a trava exclusiva do pedido. */
 	private function create_for_order_unlocked( $order ) {
-		$order = wc_get_order( $order->get_id() );
+		$order = $this->reload_order( $order->get_id() );
+		if ( ! $order ) {
+			return new WP_Error( 'inky_btg_invalid_order', __( 'Pedido não encontrado.', 'inky-pix-for-btg-pactual' ) );
+		}
 		$existing = $this->get_from_order( $order );
 		if ( ! empty( $existing['txid'] ) ) {
 			return $existing;
@@ -244,6 +248,30 @@ class Inky_BTG_Charge_Service {
 	}
 
 	/**
+	 * Reads the order from the database, not from the memory of this process.
+	 *
+	 * Another process may have changed the order while this one waited for the
+	 * lock. Without this, wc_get_order() can return the old data.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return WC_Order|false
+	 */
+	private function reload_order( $order_id ) {
+		$order_cache = 'Automattic\\WooCommerce\\Caches\\OrderCache';
+		if ( class_exists( $order_cache ) ) {
+			wc_get_container()->get( $order_cache )->remove( $order_id );
+		}
+		$data_store = WC_Data_Store::load( 'order' );
+		if ( $data_store->has_callable( 'clear_cached_data' ) ) {
+			$data_store->clear_cached_data( array( $order_id ) );
+		}
+		clean_post_cache( $order_id );
+		wp_cache_delete( WC_Order::generate_meta_cache_key( $order_id, 'orders' ), 'orders' );
+
+		return wc_get_order( $order_id );
+	}
+
+	/**
 	 * Consulta o status atual da cobrança e confirma pedidos de produção pagos.
 	 *
 	 * Este é o ponto único de confirmação: o webhook e o polling chamam este
@@ -299,7 +327,7 @@ class Inky_BTG_Charge_Service {
 
 		if ( $paid ) {
 			$this->mark_as_paid( $order, $data['txid'] );
-			$updated_order = wc_get_order( $order->get_id() );
+			$updated_order = $this->reload_order( $order->get_id() );
 			$paid = $updated_order && $updated_order->is_paid();
 		}
 
@@ -330,31 +358,29 @@ class Inky_BTG_Charge_Service {
 			return false;
 		}
 
-		$lock_key = 'inky_btg_paid_lock_' . $order->get_id();
-
-		$locked_at = (int) get_option( $lock_key, 0 );
-		if ( $locked_at && $locked_at < time() - 120 ) {
-			delete_option( $lock_key );
-		}
-		if ( ! add_option( $lock_key, time(), '', 'no' ) ) {
-			return false;
-		}
-		$order = wc_get_order( $order->get_id() );
-		if ( ! $order || $order->is_paid() || ! hash_equals( (string) $order->get_meta( Inky_BTG_Gateway::ORDER_META_TXID, true ), (string) $txid ) ) {
-			delete_option( $lock_key );
+		// Waits for the other process. If it dies, this one confirms the order.
+		$lock = 'paid_' . $order->get_id();
+		if ( ! Inky_BTG_Lock::acquire( $lock, self::PAID_LOCK_TIMEOUT ) ) {
 			return false;
 		}
 
-		if ( ! $order->payment_complete( $txid ) ) {
-			delete_option( $lock_key );
-			return false;
-		}
+		try {
+			$order = $this->reload_order( $order->get_id() );
+			if ( ! $order || $order->is_paid() || ! hash_equals( (string) $order->get_meta( Inky_BTG_Gateway::ORDER_META_TXID, true ), (string) $txid ) ) {
+				return false;
+			}
 
-		$order->add_order_note(
-			__( 'Pagamento PIX confirmado pelo BTG Pactual.', 'inky-pix-for-btg-pactual' )
-		);
-		Inky_BTG_Scheduler::cancel_order( $order->get_id() );
-		delete_option( $lock_key );
+			if ( ! $order->payment_complete( $txid ) ) {
+				return false;
+			}
+
+			$order->add_order_note(
+				__( 'Pagamento PIX confirmado pelo BTG Pactual.', 'inky-pix-for-btg-pactual' )
+			);
+			Inky_BTG_Scheduler::cancel_order( $order->get_id() );
+		} finally {
+			Inky_BTG_Lock::release( $lock );
+		}
 
 		Inky_BTG_Logger::info(
 			'Pedido confirmado como pago.',
