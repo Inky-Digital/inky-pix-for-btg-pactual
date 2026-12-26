@@ -1,82 +1,87 @@
-<p align="center">
-  <img src=".github/assets/capa.svg" alt="Inky Pix for BTG Pactual: Pix pelo BTG Pactual Empresas no WooCommerce" width="100%">
-</p>
+# Inky Pix for BTG Pactual
 
-<p align="center">
-  <img alt="Licença GPL v2" src="https://img.shields.io/badge/licen%C3%A7a-GPLv2%2B-0b1830">
-  <img alt="WordPress 6.2+" src="https://img.shields.io/badge/WordPress-6.2%2B-2d6bd6">
-  <img alt="WooCommerce" src="https://img.shields.io/badge/WooCommerce-checkout%20cl%C3%A1ssico%20e%20blocos-7f54b3">
-  <img alt="PHP 8.1+" src="https://img.shields.io/badge/PHP-8.1%2B-4f5b93">
-  <img alt="Status beta" src="https://img.shields.io/badge/status-beta-e8a33d">
-</p>
+[Português](README.pt-BR.md)
 
-# Inky Pix for BTG Pactual: gateway Pix do BTG Pactual Empresas para WooCommerce
+A WooCommerce payment gateway for Pix, the Brazilian instant payment system. It uses the BTG Pactual Empresas API.
 
-Receba **Pix pelo BTG Pactual Empresas** na sua loja WooCommerce. O cliente vê o QR Code e o código copia e cola no checkout, paga pelo app do banco, e o pedido muda para pago sozinho quando o pagamento cai.
+> **Beta.** This is an unofficial plugin. It is not affiliated with BTG Pactual.
 
-Até onde pesquisamos, não havia um gateway BTG para WooCommerce publicado. Este é o nosso, aberto e gratuito.
+## The problem
 
-> Plugin **não oficial**, sem vínculo com o BTG Pactual. BTG Pactual é marca do seu titular.
+With Pix, the customer pays in a banking app, outside the store. The store needs to know when the money arrives. Without an integration, someone has to check the bank statement and update each order by hand.
 
-<p align="center">
-  <img src=".github/assets/fluxo.svg" alt="Fluxo: pedido no checkout, cobrança no BTG, pagamento confirmado pelo webhook, pedido pago" width="100%">
-</p>
+This plugin creates the charge, shows the QR code, and updates the order when the bank confirms the payment.
 
-## O que ele faz
+## How it works
 
-| | |
-|---|---|
-| **Cobrança Pix** | Cria a cobrança na API de Pix Cobrança do BTG Pactual Empresas no fechamento do pedido. |
-| **QR Code e copia e cola** | No checkout clássico e no checkout por blocos do WooCommerce. |
-| **Confirmação automática** | Webhook do BTG e, como reserva, consulta periódica das cobranças em aberto. Botão "Verificar pagamento agora" no pedido. |
-| **Token que se renova** | Conexão pelo OAuth do BTG (Authorization Code), com renovação automática do token. |
-| **Autorização sem acesso ao WordPress** | Gera um link para a pessoa da empresa autorizar a conta no BTG sem entrar no painel da loja. |
-| **Credenciais cifradas** | Client ID, Client Secret e tokens cifrados no banco, com os salts da instalação. |
-| **Sandbox e produção** | Ambientes separados, com credenciais e tokens independentes. |
-| **Sem Pix em dobro** | A criação de cobrança nunca é repetida automaticamente quando a resposta do banco é incerta. |
+```mermaid
+sequenceDiagram
+    participant C as Customer
+    participant W as WooCommerce
+    participant B as BTG Pactual
+    C->>W: Places the order
+    W->>B: Creates the Pix charge
+    B-->>W: txId and Pix code
+    W-->>C: QR code and copy-and-paste code
+    C->>B: Pays in the banking app
+    B->>W: Webhook: charge paid
+    W->>W: Checks the secret, status and txId
+    W->>W: Marks the order as paid
+    Note over W,B: Scheduled checks run as a fallback
+```
 
-## Requisitos
+- **Checkout:** works with the classic checkout and the block checkout.
+- **Confirmation:** the BTG webhook confirms the payment. Scheduled checks also ask the API for the charge status.
+- **Connection:** uses OAuth 2.0 (Authorization Code) and renews the token.
+- **Environments:** sandbox and production have separate credentials and tokens. A sandbox order is never marked as paid.
 
-- WordPress 6.2+, WooCommerce ativo e PHP 8.1+ com OpenSSL.
-- Loja publicada em HTTPS, para o retorno do OAuth e o webhook.
-- Conta no BTG Pactual Empresas e um aplicativo no portal de desenvolvedores do banco, com o escopo `empresas.btgpactual.com/pix-cash-in`, Client ID, Client Secret e uma chave Pix da conta recebedora.
+## Requirements
 
-## Instalação
+- WordPress 6.2+, WooCommerce, and PHP 8.1+ with OpenSSL
+- A store with HTTPS, for the OAuth return and the webhook
+- A BTG Pactual Empresas account and an app in the bank's developer portal, with the scope `empresas.btgpactual.com/pix-cash-in`
 
-1. Baixe o `.zip` da [última versão](../../releases) e envie em **Plugins > Adicionar novo > Enviar plugin**. Ative.
-2. Abra **WooCommerce > PIX BTG Pactual > Conexão**. O ambiente inicial é o sandbox.
-3. Copie a URL de redirecionamento mostrada pelo plugin e cadastre-a exatamente no aplicativo do BTG.
-4. Informe Client ID, Client Secret e a chave Pix. Os valores são cifrados e nunca saem do seu banco de dados.
-5. Clique em **Conectar** e autorize a conta no BTG. O CNPJ da empresa vem do próprio token.
-6. Faça o teste de conexão e um pedido de teste no sandbox, numa loja de homologação.
-7. Em produção, cadastre no BTG a URL da aba **Webhook**, com os eventos `instant-collection.paid` e `instant-collection.unlinked`, e salve no plugin o segredo desse webhook (é diferente do Client Secret).
+## Installation
 
-Enquanto faltar chave Pix, credencial ou autorização, o Pix não aparece no checkout.
+The plugin interface is in Portuguese, so the menu names below are too.
 
-## Segurança
+1. Download the `.zip` file from the [latest release](../../releases) and install it in WordPress.
+2. Open **WooCommerce > PIX BTG Pactual > Conexão**. The first environment is sandbox.
+3. Copy the redirect URL and add it to your app in the BTG portal.
+4. Enter the Client ID, the Client Secret and the Pix key.
+5. Click **Conectar** and authorize the account.
+6. For production, add the URL from the **Webhook** tab in the BTG portal. Select the events `instant-collection.paid` and `instant-collection.unlinked`. Then save the webhook secret in the plugin.
 
-- O repositório e o pacote não contêm credenciais. Elas ficam cifradas no banco da loja. Proteja os backups e o `wp-config.php`.
-- O webhook exige `Authorization: Bearer` com o segredo configurado, e o pedido só é confirmado quando o `txId` recebido bate com a cobrança do pedido e o status é `PAID`.
-- O sandbox do BTG usa respostas estáticas: o plugin nunca marca como pago um pedido de sandbox.
+Pix does not appear at checkout until the setup is complete.
 
-## Status: beta
+## Tests
 
-O pacote passa na checagem de sintaxe do PHP e nos testes locais de carregamento, montagem do pedido à API e cifragem. Antes de usar em produção, confirme numa cobrança de baixo valor:
+There are no automated tests in this repository yet. You can check the PHP syntax with:
 
-- os campos de criação da cobrança e a resposta com `txId` e `emv` (ou URL do QR Code);
-- a consulta individual de cobrança no seu ambiente;
-- a entrega HTTPS do webhook e o segredo dele.
+```sh
+find . -name '*.php' -print0 | xargs -0 -n1 php -l
+```
 
-Encontrou um comportamento diferente na sua conta? Abra uma [issue](../../issues).
+## Decisions
 
-## Precisa integrar outra coisa?
+- **Webhook with scheduled checks.** A webhook can be lost. The checks start 1 minute after the charge is created, and the interval grows up to 30 minutes.
+- **Charge creation is not retried automatically.** After a timeout, the plugin cannot know if the bank created the charge. A retry could create a second one.
+- **Token renewal uses a database lock (`GET_LOCK`).** MySQL releases this lock if the process stops.
+- **Credentials are encrypted with a key that belongs to the plugin.** It uses AES-256-CBC with an HMAC. If the WordPress salts change, the store does not lose the connection.
 
-O Inky Pix for BTG Pactual foi feito pela **[Inky Digital](https://inkydigital.com.br)**, que desenvolve sistemas sob medida e integra lojas, ERPs, CRMs e meios de pagamento para operações que não podem parar.
+## Limitations
 
-Se a sua loja, o seu ERP e o seu banco ainda não conversam, [fale com a Inky](https://inkydigital.com.br/contato).
+- If charge creation times out, nothing is saved on the order. Check the BTG account before you try again.
+- Scheduled checks stop 1 hour after the charge expires. After that, use **Verificar pagamento agora** in the plugin settings.
+- By default, the encryption key is stored in the same database as the encrypted data. To keep it outside the database, define `INKY_BTG_ENCRYPTION_KEY` in `wp-config.php`.
+- The BTG sandbox returns static responses. Test with a small real payment before you use the plugin in production.
 
-Se o plugin ajudou, deixe uma estrela no repositório. Ajuda outras lojas a encontrarem.
+## Security
 
-## Licença
+- The webhook requires a Bearer token, compared in constant time.
+- An order is confirmed only when the `txId` matches the charge and the status is `PAID`.
+- The repository has no credentials.
 
-[GPL v2 ou posterior](LICENSE).
+## License
+
+[GPL v2 or later](LICENSE). Built by [Inky Digital](https://inkydigital.com.br).
