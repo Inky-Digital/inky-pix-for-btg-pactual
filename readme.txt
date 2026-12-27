@@ -79,6 +79,13 @@ This plugin connects to the BTG Pactual Empresas API to authorize the account (O
 
 == Changelog ==
 
+= Unreleased =
+* Fixed: two checkouts or a webhook and a scheduled check could create two charges or confirm an order twice. The plugin now uses database locks.
+* Fixed: scheduled checks stopped 1 hour after the charge expired. They now continue for 7 days, less often.
+* Fixed: a new webhook delivery was ignored when the first one failed.
+* Fixed: a new try after a timeout created a second charge. The plugin now looks for the lost charge first.
+* Changed: MySQL 5.7+ or MariaDB 10.0.2+ is required.
+
 = 0.2.3 =
 * New directory name: Inky Pix for BTG Pactual (text domain inky-pix-for-btg-pactual).
 * Readme in English, translators comments and table names through %i placeholders (Plugin Check).

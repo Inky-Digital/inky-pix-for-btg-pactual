@@ -278,7 +278,7 @@ class Inky_BTG_Settings {
 	/**
 	 * Retorna a URL de callback do OAuth.
 	 *
-	 * O briefing fixa esta rota, portanto ela não é configurável.
+	 * A rota é cadastrada no portal do BTG, portanto ela não é configurável.
 	 *
 	 * @return string
 	 */

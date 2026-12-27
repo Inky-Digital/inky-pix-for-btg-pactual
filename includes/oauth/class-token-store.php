@@ -164,15 +164,15 @@ class Inky_BTG_Token_Store {
 	public static function can_refresh( $environment ) {
 		$data = self::get( $environment );
 
-		// ponytail: refresh_expires_at é só estimativa local; quem decide se o refresh token vale é o BTG.
+		// refresh_expires_at é só estimativa local; quem decide se o refresh token vale é o BTG.
 		return ! empty( $data['refresh_token'] );
 	}
 
 	/**
 	 * Indica se já passou do intervalo de renovação proativa.
 	 *
-	 * O briefing pede renovação a cada 12 horas, mesmo que o token ainda
-	 * esteja válido por 24 horas.
+	 * O token é renovado a cada 12 horas, mesmo que ainda esteja válido: ele
+	 * dura 24 horas, então sobra tempo para tentar de novo se o BTG falhar.
 	 *
 	 * @param string $environment Ambiente.
 	 * @return bool

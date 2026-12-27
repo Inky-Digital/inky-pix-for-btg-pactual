@@ -35,8 +35,8 @@ define( 'INKY_BTG_BASENAME', plugin_basename( __FILE__ ) );
 /**
  * Slug usado em rotas REST, opções e identificadores internos.
  *
- * O briefing já define a rota de callback como
- * `wp-json/inky-btg/v1/oauth/callback`, portanto o slug é fixo.
+ * A rota de callback `wp-json/inky-btg/v1/oauth/callback` é cadastrada no
+ * portal do BTG, portanto o slug é fixo.
  */
 define( 'INKY_BTG_SLUG', 'inky-pix-for-btg-pactual' );
 
@@ -91,9 +91,8 @@ define( 'INKY_BTG_CAPABILITY', 'manage_woocommerce' );
 /**
  * Autoloader próprio.
  *
- * O briefing proíbe dependências externas instaladas via Composer, pois o
- * plugin precisa ser instalado por upload de ZIP. Por isso o carregamento de
- * classes é feito manualmente, convertendo o nome da classe em caminho de
+ * O plugin é instalado por upload de ZIP e não tem dependências do Composer em
+ * produção. Por isso o carregamento de classes é feito manualmente, convertendo o nome da classe em caminho de
  * arquivo.
  *
  * Regras de conversão:
