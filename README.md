@@ -2,6 +2,8 @@
 
 [Português](README.pt-BR.md)
 
+[![CI](https://github.com/Inky-Digital/inky-pix-for-btg-pactual/actions/workflows/ci.yml/badge.svg)](https://github.com/Inky-Digital/inky-pix-for-btg-pactual/actions/workflows/ci.yml)
+
 A WooCommerce payment gateway for Pix, the Brazilian instant payment system. It uses the BTG Pactual Empresas API.
 
 > **Beta.** This is an unofficial plugin. It is not affiliated with BTG Pactual.
@@ -60,6 +62,8 @@ Pix does not appear at checkout until the setup is complete.
 The integration tests run in Docker with a real WordPress, WooCommerce and database. The BTG API is replaced by a fake HTTP server. See [tests/README.md](tests/README.md) to run them.
 
 They cover repeated and lost webhooks, API timeouts, HTTP 429 and 500, and two processes that create a charge, confirm a payment or renew the token at the same time.
+
+GitHub Actions runs the PHP syntax check, PHPStan and the integration tests for each pull request.
 
 ## Decisions
 
