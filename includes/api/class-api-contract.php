@@ -494,6 +494,42 @@ final class Inky_BTG_API_Contract {
 	}
 
 	/**
+	 * Lê o identificador do pedido a partir das tags de um evento ou de uma cobrança.
+	 *
+	 * As tags podem chegar como objeto `{ "order": "123" }` ou como lista de
+	 * pares `{ "key": "order", "value": "123" }`, dependendo do evento.
+	 *
+	 * @param array<string, mixed> $data Evento ou cobrança.
+	 * @return int Identificador do pedido, ou zero.
+	 */
+	public static function extract_order_id( $data ) {
+		if ( empty( $data['tags'] ) || ! is_array( $data['tags'] ) ) {
+			return 0;
+		}
+
+		$tags = $data['tags'];
+
+		if ( isset( $tags['order'] ) && is_scalar( $tags['order'] ) ) {
+			return (int) $tags['order'];
+		}
+
+		foreach ( $tags as $tag ) {
+			if ( ! is_array( $tag ) ) {
+				continue;
+			}
+
+			$key   = isset( $tag['key'] ) ? (string) $tag['key'] : '';
+			$value = isset( $tag['value'] ) ? $tag['value'] : null;
+
+			if ( 'order' === $key && is_scalar( $value ) ) {
+				return (int) $value;
+			}
+		}
+
+		return 0;
+	}
+
+	/**
 	 * Extrai o identificador da empresa a partir das claims do token.
 	 *
 	 * Confirmado: a claim tem o formato
