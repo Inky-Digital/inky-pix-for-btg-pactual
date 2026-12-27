@@ -423,7 +423,7 @@ class Inky_BTG_Webhook {
 		if ( '' === $txid ) {
 			return false;
 		}
-		$order_id = $this->extract_order_id_from_tags( $data );
+		$order_id = Inky_BTG_API_Contract::extract_order_id( $data );
 
 		if ( $order_id > 0 ) {
 			$order = wc_get_order( $order_id );
@@ -434,42 +434,6 @@ class Inky_BTG_Webhook {
 		}
 
 		return $this->find_order_by_txid( $txid );
-	}
-
-	/**
-	 * Lê o identificador do pedido a partir das tags do evento.
-	 *
-	 * As tags podem chegar como objeto `{ "order": "123" }` ou como lista de
-	 * pares `{ "key": "order", "value": "123" }`, dependendo do evento.
-	 *
-	 * @param array<string, mixed> $data Objeto `data` do evento.
-	 * @return int Identificador do pedido, ou zero.
-	 */
-	private function extract_order_id_from_tags( $data ) {
-		if ( empty( $data['tags'] ) || ! is_array( $data['tags'] ) ) {
-			return 0;
-		}
-
-		$tags = $data['tags'];
-
-		if ( isset( $tags['order'] ) && is_scalar( $tags['order'] ) ) {
-			return (int) $tags['order'];
-		}
-
-		foreach ( $tags as $tag ) {
-			if ( ! is_array( $tag ) ) {
-				continue;
-			}
-
-			$key   = isset( $tag['key'] ) ? (string) $tag['key'] : '';
-			$value = isset( $tag['value'] ) ? $tag['value'] : null;
-
-			if ( 'order' === $key && is_scalar( $value ) ) {
-				return (int) $value;
-			}
-		}
-
-		return 0;
 	}
 
 	/**

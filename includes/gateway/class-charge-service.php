@@ -22,6 +22,12 @@ class Inky_BTG_Charge_Service {
 	const PAID_LOCK_TIMEOUT = 10;
 
 	/**
+	 * Order meta saved before the request that creates a charge. While it exists,
+	 * the bank may have a charge that the store does not know.
+	 */
+	const META_CHARGE_ATTEMPT = '_inky_btg_charge_attempt';
+
+	/**
 	 * Instância do OAuth, usada para obter um cliente autenticado.
 	 *
 	 * @var Inky_BTG_OAuth
@@ -165,9 +171,33 @@ class Inky_BTG_Charge_Service {
 			'description'  => $this->build_description( $order ),
 		);
 
-		$response = $collections->create( $company_id, $args );
+		$attempt    = $order->get_meta( self::META_CHARGE_ATTEMPT, true );
+		$has_lost   = is_array( $attempt ) && ! empty( $attempt['expires_at'] );
+		$response   = $has_lost ? $this->find_lost_charge( $collections, $company_id, $environment, $order, $attempt ) : null;
+		$is_reused  = null !== $response;
+		$expires_at = $is_reused ? (int) $attempt['expires_at'] : time() + $args['expires_in'];
+
+		if ( ! $is_reused ) {
+			// With more than one lost charge, keep the first due date.
+			$first_expires_at = $has_lost && (int) $attempt['expires_at'] > time() ? min( (int) $attempt['expires_at'], $expires_at ) : $expires_at;
+			// Saved before the request, so a process that dies also leaves the mark.
+			$order->update_meta_data(
+				self::META_CHARGE_ATTEMPT,
+				array(
+					'environment' => $environment,
+					'company_id'  => $company_id,
+					'expires_at'  => $first_expires_at,
+				)
+			);
+			$order->save();
+			$response = $collections->create( $company_id, $args );
+		}
 
 		if ( is_wp_error( $response ) ) {
+			if ( ! $has_lost && self::is_refused( $response ) ) {
+				$order->delete_meta_data( self::META_CHARGE_ATTEMPT );
+				$order->save();
+			}
 			return $response;
 		}
 
@@ -178,7 +208,7 @@ class Inky_BTG_Charge_Service {
 			return new WP_Error(
 				'inky_btg_incomplete_charge',
 				__(
-					'A API respondeu sem o identificador da cobrança. Consulte o suporte do BTG antes de repetir esta cobrança.',
+					'O BTG não devolveu os dados da cobrança Pix. Tente de novo em alguns segundos.',
 					'inky-pix-for-btg-pactual'
 				)
 			);
@@ -192,10 +222,15 @@ class Inky_BTG_Charge_Service {
 			'environment'  => $environment,
 			'company_id'   => $company_id,
 			'created_at'   => time(),
-			'expires_at'   => time() + ( Inky_BTG_Settings::get_expiration_minutes() * MINUTE_IN_SECONDS ),
+			'expires_at'   => $expires_at,
 		);
 
 		$this->store_on_order( $order, $data );
+		if ( $has_lost && ! $is_reused ) {
+			$order->add_order_note(
+				__( 'O BTG não respondeu a uma tentativa anterior de criar a cobrança, e o plugin não encontrou uma cobrança que pudesse reaproveitar. Uma nova foi criada. Confira no BTG se existem duas cobranças para este pedido.', 'inky-pix-for-btg-pactual' )
+			);
+		}
 		if ( '' === $emv && '' === $data['qr_image'] ) {
 			return new WP_Error( 'inky_btg_incomplete_charge', __( 'O BTG criou a cobrança, mas não devolveu QR Code nem código Pix. Verifique a cobrança no BTG.', 'inky-pix-for-btg-pactual' ) );
 		}
@@ -208,7 +243,7 @@ class Inky_BTG_Charge_Service {
 		Inky_BTG_Scheduler::schedule_order( $order->get_id() );
 
 		Inky_BTG_Logger::info(
-			'Cobrança PIX criada.',
+			$is_reused ? 'Cobrança PIX de uma tentativa anterior reaproveitada.' : 'Cobrança PIX criada.',
 			array(
 				'source'   => 'charge-service',
 				'order_id' => $order->get_id(),
@@ -217,6 +252,59 @@ class Inky_BTG_Charge_Service {
 		);
 
 		return $data;
+	}
+
+	/**
+	 * Looks for a charge that the bank created in an attempt without an answer.
+	 *
+	 * @param Inky_BTG_Instant_Collections $collections Charges resource.
+	 * @param string                       $company_id  Company tax ID.
+	 * @param string                       $environment Environment.
+	 * @param WC_Order                     $order       Order.
+	 * @param array<string, mixed>         $attempt     Data saved before the attempt.
+	 * @return array<string, mixed>|null Answer in the same format as a new charge, or null.
+	 */
+	private function find_lost_charge( $collections, $company_id, $environment, $order, $attempt ) {
+		// The customer needs some time to pay.
+		if ( $environment !== $attempt['environment'] || $company_id !== $attempt['company_id'] || (int) $attempt['expires_at'] < time() + MINUTE_IN_SECONDS ) {
+			return null;
+		}
+
+		$charges = $collections->find_by_order( $company_id, $order->get_id() );
+		if ( is_wp_error( $charges ) ) {
+			return null;
+		}
+
+		foreach ( $charges as $charge ) {
+			$response = array( 'body' => $charge );
+			if ( Inky_BTG_API_Contract::STATUS_UNLINKED === Inky_BTG_Instant_Collections::extract_status( $response ) ) {
+				continue;
+			}
+			// Without the amount, the plugin cannot know if the charge is right.
+			$amount = $charge['amount']['original'] ?? null;
+			if ( ! is_numeric( $amount ) || abs( (float) Inky_BTG_API_Contract::from_api_amount( $amount ) - (float) $order->get_total() ) >= 0.01 ) {
+				continue;
+			}
+			if ( '' === Inky_BTG_Instant_Collections::extract_emv( $response ) ) {
+				$response = $collections->get( $company_id, (string) $charge['txId'] );
+			}
+			if ( ! is_wp_error( $response ) && '' !== Inky_BTG_Instant_Collections::extract_id( $response ) && '' !== Inky_BTG_Instant_Collections::extract_emv( $response ) ) {
+				return $response;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Tells if the bank refused the request, so the charge does not exist.
+	 * Network errors, timeouts and HTTP 5xx do not prove that.
+	 *
+	 * @param WP_Error $error Error from the HTTP client.
+	 * @return bool
+	 */
+	private static function is_refused( $error ) {
+		return 1 === preg_match( '/^inky_btg_http_4(?!08|09)\d\d$/', (string) $error->get_error_code() );
 	}
 
 	/**
@@ -232,6 +320,7 @@ class Inky_BTG_Charge_Service {
 		$order->update_meta_data( Inky_BTG_Gateway::ORDER_META_ENVIRONMENT, $data['environment'] );
 		$order->update_meta_data( Inky_BTG_Gateway::ORDER_META_STATUS, $data['status'] );
 		$order->update_meta_data( Inky_BTG_Gateway::ORDER_META_COLLECTION, $data );
+		$order->delete_meta_data( self::META_CHARGE_ATTEMPT );
 		$order->save();
 	}
 

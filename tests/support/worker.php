@@ -65,6 +65,30 @@ switch ( $command ) {
 		$result = true;
 		break;
 
+	case 'set-total':
+		$order = wc_get_order( $input['order'] );
+		foreach ( $order->get_items( 'fee' ) as $fee ) {
+			$fee->set_total( $input['total'] );
+			$fee->save();
+		}
+		$order->calculate_totals( false );
+		$result = $order->get_total();
+		break;
+
+	case 'expire-attempt':
+		// The first attempt was long ago, so the lost charge is not valid anymore.
+		$order                 = wc_get_order( $input['order'] );
+		$attempt               = $order->get_meta( '_inky_btg_charge_attempt' ) ?: array();
+		$attempt['expires_at'] = time() - 10;
+		$order->update_meta_data( '_inky_btg_charge_attempt', $attempt );
+		$order->save();
+		$result = true;
+		break;
+
+	case 'notes':
+		$result = wp_list_pluck( wc_get_order_notes( array( 'order_id' => $input['order'] ) ), 'content' );
+		break;
+
 	case 'old-unpaid-orders':
 		// Orders with charges that expired long ago.
 		for ( $i = 0; $i < $input['count']; $i++ ) {

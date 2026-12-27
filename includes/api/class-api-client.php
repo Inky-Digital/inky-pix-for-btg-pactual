@@ -115,6 +115,7 @@ class Inky_BTG_API_Client {
 				'query'         => array(),
 				'context'       => '',
 				'idempotency_key' => '',
+				'retry'         => true,
 			)
 		);
 
@@ -140,7 +141,7 @@ class Inky_BTG_API_Client {
 			$request_args['body'] = wp_json_encode( $body );
 		}
 
-		return $this->execute_with_retry( $url, $request_args, $args['context'] );
+		return $this->execute_with_retry( $url, $request_args, $args['context'], (bool) $args['retry'] );
 	}
 
 	/**
@@ -178,12 +179,13 @@ class Inky_BTG_API_Client {
 	 * @param string               $url          URL completa.
 	 * @param array<string, mixed> $request_args Argumentos do wp_remote_request.
 	 * @param string               $context      Contexto para o log.
+	 * @param bool                 $retry        False to send a GET request only once.
 	 * @return array<string, mixed>|WP_Error
 	 */
-	private function execute_with_retry( $url, $request_args, $context ) {
+	private function execute_with_retry( $url, $request_args, $context, $retry = true ) {
 		$attempt = 0;
 		$result  = null;
-		$max_attempts = 'GET' === strtoupper( (string) $request_args['method'] ) ? self::MAX_ATTEMPTS : 1;
+		$max_attempts = $retry && 'GET' === strtoupper( (string) $request_args['method'] ) ? self::MAX_ATTEMPTS : 1;
 
 		while ( $attempt < $max_attempts ) {
 			$attempt++;

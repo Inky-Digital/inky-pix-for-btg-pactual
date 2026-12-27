@@ -72,7 +72,7 @@ Os testes de integração rodam em Docker, com WordPress, WooCommerce e banco de
 
 Limitações conhecidas:
 
-- Se a criação da cobrança falhar por timeout, nada fica gravado no pedido. Confira no BTG se a cobrança existe antes de tentar de novo.
+- Se a criação da cobrança falhar por timeout, a próxima tentativa procura a cobrança perdida na primeira página da lista do BTG. Isso só foi testado com uma API simulada. Se não encontrar, o plugin cria outra e deixa um aviso no pedido.
 - A consulta periódica para 7 dias depois do vencimento da cobrança. Depois disso, use "Verificar pagamento agora" nos ajustes do plugin.
 - O plugin responde ao webhook antes de processar o evento. Se o processamento falhar, ele não tenta de novo sozinho. Quem confirma o pedido é a consulta periódica ou uma nova entrega.
 

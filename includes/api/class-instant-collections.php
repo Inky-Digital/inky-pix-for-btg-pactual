@@ -251,13 +251,52 @@ class Inky_BTG_Instant_Collections {
 	}
 
 	/**
+	 * Finds the charges of an order by the "order" tag.
+	 *
+	 * It sends one short request, because the customer is waiting at checkout.
+	 * The format of the list is not confirmed, so the search accepts any nesting.
+	 *
+	 * @param string $company_id Company tax ID.
+	 * @param int    $order_id   Order ID.
+	 * @return array<int, array<string, mixed>>|WP_Error Charges found.
+	 */
+	public function find_by_order( $company_id, $order_id ) {
+		$list = $this->list_all( $company_id, array(), array( 'timeout' => 10, 'retry' => false ) );
+
+		return is_wp_error( $list ) ? $list : self::filter_by_order( $list['body'], (int) $order_id );
+	}
+
+	/**
+	 * Collects the charges of an order from a list answer.
+	 *
+	 * @param mixed $node     Part of the answer.
+	 * @param int   $order_id Order ID.
+	 * @param int   $depth    Current depth.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function filter_by_order( $node, $order_id, $depth = 0 ) {
+		if ( ! is_array( $node ) || $depth > 4 ) {
+			return array();
+		}
+		if ( ! empty( $node['txId'] ) ) {
+			return Inky_BTG_API_Contract::extract_order_id( $node ) === $order_id ? array( $node ) : array();
+		}
+		$found = array();
+		foreach ( $node as $child ) {
+			$found = array_merge( $found, self::filter_by_order( $child, $order_id, $depth + 1 ) );
+		}
+		return $found;
+	}
+
+	/**
 	 * Lista as cobranças da empresa.
 	 *
 	 * @param string               $company_id CNPJ da empresa.
 	 * @param array<string, mixed> $query      Filtros de consulta.
+	 * @param array<string, mixed> $args       Extra arguments for the HTTP client.
 	 * @return array<string, mixed>|WP_Error
 	 */
-	public function list_all( $company_id, $query = array() ) {
+	public function list_all( $company_id, $query = array(), $args = array() ) {
 		$path = Inky_BTG_API_Contract::build_path(
 			'instant_collections',
 			array( 'companyId' => $company_id )
@@ -275,7 +314,7 @@ class Inky_BTG_Instant_Collections {
 			array(
 				'query'   => $query,
 				'context' => 'listar cobranças',
-			)
+			) + $args
 		);
 	}
 

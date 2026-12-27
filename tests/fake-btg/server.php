@@ -2,7 +2,8 @@
 /**
  * Fake BTG API. It runs as a separate HTTP server, so timeouts are real.
  *
- * Modes for "create" and "get": ok, slow, timeout, error500, error429, incomplete.
+ * Modes for "create", "get" and "list": ok, slow, timeout, error400, error500, error429.
+ * Only for "create": incomplete (no txId). Only for "list": short (no Pix code).
  */
 
 const STATE = '/state/btg.json';
@@ -62,10 +63,13 @@ if ( ! preg_match( '#/instant-collections(?:/([^/]+))?$#', $path, $match ) ) {
 	reply( 404, array( 'message' => 'not found' ) );
 }
 
-$action = 'POST' === $method ? 'create' : 'get';
+$action = 'POST' === $method ? 'create' : ( isset( $match[1] ) ? 'get' : 'list' );
 $data   = state();
 $mode   = $data['mode'][ $action ] ?? 'ok';
 
+if ( 'error400' === $mode ) {
+	reply( 400, array( 'message' => 'invalid request' ) );
+}
 if ( 'error500' === $mode ) {
 	reply( 500, array( 'message' => 'internal error' ) );
 }
@@ -80,7 +84,9 @@ if ( 'create' === $action ) {
 		'txId'   => 'tx' . bin2hex( random_bytes( 12 ) ),
 		'status' => 'ACTIVE',
 		'emv'    => '000201-fake-pix-code',
-		'order'  => $input['tags']['order'] ?? json_encode( $input['tags'] ?? null ),
+		'amount' => $input['amount'] ?? null,
+		'tags'   => $input['tags'] ?? null,
+		'order'  => $input['tags']['order'] ?? null, // Used by the tests only.
 	);
 	state( function ( $data ) use ( $charge ) {
 		$data['charges'][] = $charge;
@@ -93,6 +99,18 @@ if ( 'create' === $action ) {
 		reply( 201, array( 'status' => 'ACTIVE' ) );
 	}
 	reply( 201, $charge );
+}
+
+if ( 'list' === $action ) {
+	$items = array();
+	foreach ( $data['charges'] as $charge ) {
+		unset( $charge['order'] );
+		if ( 'short' === $mode ) {
+			unset( $charge['emv'] );
+		}
+		$items[] = $charge;
+	}
+	reply( 200, array( 'items' => $items ) );
 }
 
 foreach ( $data['charges'] as $charge ) {
