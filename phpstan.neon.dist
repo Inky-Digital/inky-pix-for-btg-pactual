@@ -1,0 +1,23 @@
+includes:
+  - vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+  level: 5
+  phpVersion:
+    min: 80100
+    max: 80400
+  paths:
+    - inky-pix-for-btg-pactual.php
+    - uninstall.php
+    - includes
+  bootstrapFiles:
+    - tests/phpstan-constants.php
+  scanFiles:
+    - vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+    - vendor/php-stubs/woocommerce-stubs/woocommerce-packages-stubs.php
+  # Other plugins can pass any value to a hook, so runtime checks stay.
+  treatPhpDocTypesAsCertain: false
+  ignoreErrors:
+    # WC_Data_Store sends this call to the HPOS data store with __call(). has_callable() checks it first.
+    - message: '#undefined method WC_Data_Store::clear_cached_data#'
+      path: includes/gateway/class-charge-service.php

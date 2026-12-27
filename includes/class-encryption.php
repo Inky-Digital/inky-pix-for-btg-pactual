@@ -134,10 +134,6 @@ class Inky_BTG_Encryption {
 		$iv_len = openssl_cipher_iv_length( self::CIPHER );
 		$iv     = random_bytes( $iv_len );
 
-		if ( false === $iv ) {
-			return '';
-		}
-
 		$ciphertext = openssl_encrypt(
 			$plaintext,
 			self::CIPHER,

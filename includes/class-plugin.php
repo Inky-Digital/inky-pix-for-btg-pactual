@@ -90,38 +90,6 @@ final class Inky_BTG_Plugin {
 	}
 
 	/**
-	 * Declara compatibilidade com recursos do WooCommerce.
-	 *
-	 * O HPOS (armazenamento de pedidos em tabelas próprias) precisa ser
-	 * declarado explicitamente, caso contrário o plugin aparece como
-	 * incompatível na listagem de plugins do WooCommerce.
-	 *
-	 * @return void
-	 */
-	private function declare_compatibility() {
-		add_action(
-			'before_woocommerce_init',
-			function () {
-				if ( ! class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
-					return;
-				}
-
-				\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
-					'custom_order_tables',
-					INKY_BTG_FILE,
-					true
-				);
-
-				\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
-					'cart_checkout_blocks',
-					INKY_BTG_FILE,
-					true
-				);
-			}
-		);
-	}
-
-	/**
 	 * Instancia os módulos do plugin.
 	 *
 	 * Cada módulo é responsável por registrar seus próprios hooks. O
@@ -260,8 +228,8 @@ final class Inky_BTG_Plugin {
 	/**
 	 * Adiciona o atalho de configurações na listagem de plugins.
 	 *
-	 * @param array<int, string> $links Links existentes.
-	 * @return array<int, string> Links com o atalho adicionado.
+	 * @param array<int|string, string> $links Links existentes.
+	 * @return array<int|string, string> Links com o atalho adicionado.
 	 */
 	public function add_action_links( $links ) {
 		$settings_url = admin_url( 'admin.php?page=inky-btg-settings' );

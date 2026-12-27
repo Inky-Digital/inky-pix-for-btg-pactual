@@ -116,7 +116,7 @@ class Inky_BTG_Scheduler {
 	private static function schedule_attempt( $order_id, $attempt, $delay ) {
 		$order = wc_get_order( $order_id );
 		if ( $order ) {
-			$order->update_meta_data( '_inky_btg_next_poll_at', time() + max( 1, (int) $delay ) );
+			$order->update_meta_data( '_inky_btg_next_poll_at', (string) ( time() + max( 1, (int) $delay ) ) );
 			$order->save();
 		}
 		$args = array(
@@ -195,7 +195,7 @@ class Inky_BTG_Scheduler {
 
 		$order = wc_get_order( $order_id );
 		if ( $order ) {
-			$order->update_meta_data( self::META_CHECKS_ENDED, time() );
+			$order->update_meta_data( self::META_CHECKS_ENDED, (string) time() );
 			$order->save();
 		}
 	}

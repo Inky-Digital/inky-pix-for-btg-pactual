@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Integration tests with a real WordPress, WooCommerce and database. ([#2])
+- GitHub Actions with syntax check, PHPStan and integration tests.
 - Decision records in `docs/decisions`.
 - English README.
 
