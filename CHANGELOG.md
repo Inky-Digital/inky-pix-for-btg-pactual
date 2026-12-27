@@ -4,6 +4,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
 ### Fixed
 
 - Two checkouts at the same time could create two charges for one order. ([#3])
@@ -37,7 +39,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - First public release: Pix charges, OAuth with token renewal, webhook, scheduled status checks, classic and block checkout.
 
-[Unreleased]: https://github.com/Inky-Digital/inky-pix-for-btg-pactual/compare/v0.2.3...main
+[Unreleased]: https://github.com/Inky-Digital/inky-pix-for-btg-pactual/compare/v0.3.0...main
+[0.3.0]: https://github.com/Inky-Digital/inky-pix-for-btg-pactual/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/Inky-Digital/inky-pix-for-btg-pactual/releases/tag/v0.2.3
 [0.2.2]: https://github.com/Inky-Digital/inky-pix-for-btg-pactual/releases/tag/v0.2.2
 [#2]: https://github.com/Inky-Digital/inky-pix-for-btg-pactual/pull/2
