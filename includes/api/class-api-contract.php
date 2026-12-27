@@ -64,8 +64,7 @@ final class Inky_BTG_API_Contract {
 	/**
 	 * Antecedência da renovação proativa, em segundos.
 	 *
-	 * O briefing pede renovação a cada 12 horas, o que equivale a metade da
-	 * vida do token de 24 horas.
+	 * Doze horas, metade da vida do token de 24 horas.
 	 */
 	const PROACTIVE_REFRESH_INTERVAL = 43200;
 
@@ -133,7 +132,7 @@ final class Inky_BTG_API_Contract {
 	/**
 	 * Nome do cabeçalho de idempotência.
 	 *
-	 * PENDENTE 2 — A documentação menciona o erro 409 causado pelo "uso da
+	 * NÃO CONFIRMADO. A documentação menciona o erro 409 causado pelo "uso da
 	 * mesma `idempotent` key", mas nunca nomeia o cabeçalho.
 	 *
 	 * Valor padrão adotado: string vazia, ou seja, NENHUM cabeçalho é enviado.
@@ -149,13 +148,9 @@ final class Inky_BTG_API_Contract {
 	/**
 	 * Método HTTP do endpoint de desvincular location.
 	 *
-	 * CONFIRMADO na documentação acessível: a página "Desvincular QR Code da
+	 * Confirmado na documentação acessível: a página "Desvincular QR Code da
 	 * cobrança" informa `DELETE` e o caminho
 	 * `/companies/:companyId/pix-cash-in/locations/:locationId`.
-	 *
-	 * O briefing marcava este método como indefinido porque a página de
-	 * referência era uma casca JavaScript. O texto extraído da documentação,
-	 * porém, confirma o verbo DELETE.
 	 *
 	 * COMO AJUSTAR: usar o filtro `inky_btg_unlink_location_method`.
 	 */
@@ -352,14 +347,13 @@ final class Inky_BTG_API_Contract {
 	/**
 	 * Indica se é preciso criar uma location antes de criar a cobrança.
 	 *
-	 * PENDENTE 4 — A documentação não deixa claro se o `POST
+	 * NÃO CONFIRMADO. A documentação não deixa claro se o `POST
 	 * /instant-collections` cria a location implicitamente ou se é preciso
 	 * chamar `POST /locations` antes.
 	 *
 	 * Valor padrão: criar a location primeiro e enviar locationId.
 	 *
-	 * COMO CORRIGIR: retornar `true` para sempre criar a location antes, ou
-	 * usar o filtro `inky_btg_create_location_first`.
+	 * COMO CORRIGIR: usar o filtro `inky_btg_create_location_first`.
 	 *
 	 * @return bool
 	 */
@@ -377,8 +371,8 @@ final class Inky_BTG_API_Contract {
 	/**
 	 * Monta o corpo da requisição de criação de cobrança.
 	 *
-	 * PENDENTE 3 — O schema exato do `POST /instant-collections` não está
-	 * disponível, pois a página de referência é uma casca JavaScript.
+	 * NÃO CONFIRMADO. O schema exato do `POST /instant-collections` não está
+	 * disponível na documentação pública.
 	 *
 	 * O método envia os campos de criação observados nos exemplos de integração:
 	 * pixKey, locationId, expiresIn, amount.original, displayText e tags.
@@ -471,8 +465,8 @@ final class Inky_BTG_API_Contract {
 	 * Monta as tags enviadas na cobrança.
 	 *
 	 * A documentação confirma que as tags são pares `chave:valor` e que
-	 * servem para facilitar a gestão. O briefing pede que elas sejam usadas
-	 * para reconciliar o pedido no webhook.
+	 * servem para facilitar a gestão. O plugin usa a tag `order` para encontrar
+	 * o pedido no webhook e na busca de uma cobrança perdida.
 	 *
 	 * @param int $order_id Identificador do pedido.
 	 * @return array<string, string> Tags no formato chave:valor.

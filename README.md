@@ -76,6 +76,16 @@ They cover repeated and lost webhooks, API timeouts, HTTP 429 and 500, and two p
 - By default, the encryption key is stored in the same database as the encrypted data. To keep it outside the database, define `INKY_BTG_ENCRYPTION_KEY` in `wp-config.php`.
 - The BTG sandbox returns static responses. Test with a small real payment before you use the plugin in production.
 
+### Not confirmed with the real API
+
+The public BTG documentation does not answer these questions, so the plugin makes a choice for each one. The choices are in `includes/api/class-api-contract.php`, and filters can change most of them.
+
+- **Fields to create a charge:** the full schema is not public. The plugin sends the fields from the integration examples.
+- **Location first:** the plugin creates a location before the charge.
+- **Idempotency header:** the name is not documented, so the plugin does not send one.
+- **Tags in the paid event:** they may be missing. The plugin then uses the `txId` to find the order.
+- **Format of the charge list:** the search for a lost charge accepts different formats.
+
 ## Security
 
 - The webhook requires a Bearer token, compared in constant time.
