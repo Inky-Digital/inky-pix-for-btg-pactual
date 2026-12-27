@@ -5,7 +5,7 @@ Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.1
 Requires Plugins: woocommerce
-Stable tag: 0.2.3
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,7 +79,7 @@ This plugin connects to the BTG Pactual Empresas API to authorize the account (O
 
 == Changelog ==
 
-= Unreleased =
+= 0.3.0 =
 * Fixed: two checkouts or a webhook and a scheduled check could create two charges or confirm an order twice. The plugin now uses database locks.
 * Fixed: scheduled checks stopped 1 hour after the charge expired. They now continue for 7 days, less often.
 * Fixed: a new webhook delivery was ignored when the first one failed.

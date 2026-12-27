@@ -2,6 +2,9 @@
 /.gitattributes export-ignore
 /.github export-ignore
 /.gitignore export-ignore
+/CHANGELOG.md export-ignore
+/README.md export-ignore
+/README.pt-BR.md export-ignore
 /composer.json export-ignore
 /composer.lock export-ignore
 /docs export-ignore
